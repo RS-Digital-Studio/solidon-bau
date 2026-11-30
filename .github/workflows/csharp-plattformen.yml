@@ -230,6 +230,7 @@ jobs:
           path: ${{ runner.temp }}/solidon-occt
           key: ${{ steps.occt.outputs.key }}
       - name: GEOS, Manifold und wgpu
+        if: ${{ !cancelled() }}
         id: rest
         shell: python
         env:
