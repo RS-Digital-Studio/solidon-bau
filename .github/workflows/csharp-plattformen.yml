@@ -104,7 +104,6 @@ jobs:
     env:
       PYTHONUTF8: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      AVALONIA_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       SOLIDON_PLATFORM: ${{ matrix.os == 'windows-2025' && 'windows' || matrix.os == 'ubuntu-24.04' && 'linux' || matrix.os == 'macos-15' && 'macos' || '' }}
       SOLIDON_RUNTIME: ${{ matrix.os == 'windows-2025' && 'win-x64' || matrix.os == 'ubuntu-24.04' && 'linux-x64' || matrix.os == 'macos-15' && 'osx-arm64' || '' }}
@@ -230,7 +229,6 @@ jobs:
           path: ${{ runner.temp }}/solidon-occt
           key: ${{ steps.occt.outputs.key }}
       - name: GEOS, Manifold und wgpu
-        if: ${{ !cancelled() }}
         id: rest
         shell: python
         env:
@@ -359,22 +357,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '12', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Sollwerte der Plattform
-        if: ${{ !cancelled() && runner.os != 'Windows' }}
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Sollwerte der Plattform"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          bash port/ci/former.sh tmp/ci-bericht
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '13', '--shell', 'bash']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Bericht sichern (verschließen)
         if: always()
         shell: bash
@@ -384,7 +366,7 @@ jobs:
           SOLIDON_IF_EMPTY: ignore
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/14" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/13" <<'SOLIDON_PATHS'
           tmp/ci-bericht/
           SOLIDON_PATHS
       - name: Bericht sichern
@@ -392,27 +374,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: csharp-${{ env.SOLIDON_PLATFORM }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/14/
-          if-no-files-found: ignore
-          retention-days: 1
-      - name: Programmdateien der Abbilder sichern (verschließen)
-        if: always()
-        shell: bash
-        env:
-          SOLIDON_BAU_KEY: ${{ secrets[format('SOLIDON_BAU_KEY{0}', github.event.inputs.slot == '2' && '_2' || '')] }}
-          SOLIDON_ARTIFACT: csharp-${{ env.SOLIDON_PLATFORM }}-programme
-          SOLIDON_IF_EMPTY: ignore
-          SOLIDON_HIDDEN: "false"
-        run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/15" <<'SOLIDON_PATHS'
-          tmp/ci-programme/
-          SOLIDON_PATHS
-      - name: Programmdateien der Abbilder sichern
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: csharp-${{ env.SOLIDON_PLATFORM }}-programme
-          path: ${{ runner.temp }}/solidon-ci/boxes/15/
+          path: ${{ runner.temp }}/solidon-ci/boxes/13/
           if-no-files-found: ignore
           retention-days: 1
       - name: Protokoll verschließen

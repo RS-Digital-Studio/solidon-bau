@@ -104,6 +104,28 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
+      - name: Eigene Räder holen (macOS ARM)
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/solidon-mac-wheels
+          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
+      - name: Eigene Räder einsetzen (macOS ARM)
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        shell: python
+        env:
+          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
+        run: |
+          import os
+          import subprocess
+          import sys
+
+          script = r'''
+          python tools/mac_wheels.py install
+          '''
+          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
+                     '--number', '02', '--shell', 'default']
+          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -117,7 +139,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '02', '--shell', 'default']
+                     '--number', '03', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Konturverkettung übersetzen
         shell: python
@@ -132,7 +154,7 @@ jobs:
           python tools/build_slice_core.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
+                     '--number', '04', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Ausgewählte Fenstertests
         shell: python
@@ -157,7 +179,7 @@ jobs:
           fi
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'bash']
+                     '--number', '05', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Auswahl vollständig gefahren
         if: success() || failure()
@@ -173,7 +195,7 @@ jobs:
           test -s "$RUNNER_TEMP/auswahl-gefahren"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '05', '--shell', 'bash']
+                     '--number', '06', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Artefakt sichern (verschließen)
         if: always()
@@ -184,7 +206,7 @@ jobs:
           SOLIDON_IF_EMPTY: warn
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/06" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/07" <<'SOLIDON_PATHS'
           ${{ runner.temp }}/berichte/
           SOLIDON_PATHS
       - name: Artefakt sichern
@@ -192,7 +214,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fensterauswahl-${{ matrix.os }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/06/
+          path: ${{ runner.temp }}/solidon-ci/boxes/07/
           if-no-files-found: warn
           retention-days: 1
       - name: Protokoll verschließen
