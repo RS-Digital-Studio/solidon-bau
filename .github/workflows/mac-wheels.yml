@@ -77,7 +77,7 @@ jobs:
   occt:
     name: OpenCASCADE übersetzen
     needs: [quelle]
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       PYTHONUTF8: "1"
@@ -222,7 +222,7 @@ jobs:
   ocp:
     name: OCP übersetzen
     needs: [quelle, occt]
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       PYTHONUTF8: "1"
@@ -356,7 +356,7 @@ jobs:
   manifold:
     name: manifold3d übersetzen
     needs: [quelle]
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       PYTHONUTF8: "1"
