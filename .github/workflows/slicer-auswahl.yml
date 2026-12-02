@@ -102,28 +102,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
-      - name: Eigene Räder einsetzen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python tools/mac_wheels.py install
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '02', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -137,7 +115,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
+                     '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Programme der Auswahl
         shell: python
@@ -166,7 +144,7 @@ jobs:
           echo "PROGRAMS=$programs" >> "$GITHUB_ENV"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'bash']
+                     '--number', '03', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Slicer installieren (feste Version, Prüfsumme)
         shell: python
@@ -186,46 +164,19 @@ jobs:
             # (Anycubic, 11.10.2026), lädt curl ohne TLS-Prüfung nach, und die
             # Prüfsumme darunter weist jede andere Datei ab. Nur Code 60
             # (Zertifikat nicht belegbar); jeder andere Fehler bleibt einer.
-            # Ein fremder Server weist auch kurz ab: HTTP 403 von Anycubic im
-            # Lauf 46582127267, im nächsten geladen. Darum wiederholt curl jeden
-            # Fehler, und was dann noch scheitert, nennt eine Zeile „Fremder
-            # Server:“ in Protokoll und Zusammenfassung des Schritts; ci_relay.py
-            # wait zeigt sie unter dem roten Job. Das Programm fehlt dann, der
-            # Schritt bleibt rot, und die Auswahl zählt nicht als gefahren.
-            local code=0 status="" host=${1#*://}
-            host=${host%%/*}
-            status=$(curl -fL --retry 3 --retry-delay 5 --retry-all-errors -w '%{http_code}' -o "$3" "$1") || code=$?
+            local code=0
+            curl -fL --retry 3 --retry-delay 5 -o "$3" "$1" || code=$?
             if [ "$code" -eq 60 ]; then
               echo "::warning::TLS-Prüfung für $1 fehlgeschlagen (curl 60); geladen wird ohne sie, echt nur über die SHA-256-Prüfung danach."
-              code=0
-              status=$(curl -fL --insecure --retry 3 --retry-delay 5 --retry-all-errors -w '%{http_code}' -o "$3" "$1") || code=$?
-            fi
-            if [ "$code" -ne 0 ]; then
-              echo "Fremder Server: $host gab für ${program:-das Programm} HTTP ${status:-000} (curl $code) auch nach drei Wiederholungen — kein Befund an Solidon; die Auswahl gilt nicht als gefahren, der nächste Lauf wählt sie wieder; bleibt es, das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+              curl -fL --insecure --retry 3 --retry-delay 5 -o "$3" "$1"
+            elif [ "$code" -ne 0 ]; then
               return "$code"
             fi
             if [ "$RUNNER_OS" = "macOS" ]; then
-              echo "$2  $3" | shasum -a 256 -c - || code=$?
+              echo "$2  $3" | shasum -a 256 -c -
             else
-              echo "$2  $3" | sha256sum --check --strict || code=$?
+              echo "$2  $3" | sha256sum --check --strict
             fi
-            if [ "$code" -ne 0 ]; then
-              echo "Fremder Server: $host gab für ${program:-das Programm} eine andere Datei als die festgenagelte (SHA-256) — das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-              return "$code"
-            fi
-          }
-          foreign() {  # Server, Befehl … — ein Befehl gegen einen fremden Server
-            # Flatpak wiederholt nicht von selbst. Wie fetch versucht foreign dreimal
-            # nach, und was dann noch scheitert, nennt die Zeile „Fremder Server:“.
-            local host=$1 code=0 attempt
-            shift
-            for attempt in 1 2 3 4; do
-              code=0
-              "$@" && return 0 || code=$?
-              if [ "$attempt" -lt 4 ]; then sleep 5; fi
-            done
-            echo "Fremder Server: $host — „$*“ für ${program:-das Programm} endete mit $code, auch nach drei Wiederholungen — kein Befund an Solidon; die Auswahl gilt nicht als gefahren, der nächste Lauf wählt sie wieder; bleibt es, das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-            return "$code"
           }
           appimage() {  # Adresse, SHA-256 — nach /opt, unter dem Namen des Herstellers
             name=$(basename "$1")
@@ -299,9 +250,9 @@ jobs:
                 # Flathub-Commit, das Bündel über seine SHA-256.
                 fetch $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.0/OrcaSlicer-Linux-flatpak_V2.5.0_x86_64.flatpak \
                   58c10feaa2df81f6385db628185ee6c5c656391de57974646a5f4dd40e7947b3 "$RUNNER_TEMP/orca.flatpak"
-                foreign dl.flathub.org sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-                foreign dl.flathub.org sudo flatpak install -y --noninteractive flathub org.gnome.Platform//50
-                foreign dl.flathub.org sudo flatpak update -y --noninteractive \
+                sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+                sudo flatpak install -y --noninteractive flathub org.gnome.Platform//50
+                sudo flatpak update -y --noninteractive \
                   --commit=4337a389125f814785bd83f4ace01da5b6baa80fdcf5a9c81e60dcd03896c067 org.gnome.Platform//50
                 test "$(flatpak info --show-commit org.gnome.Platform//50)" = 4337a389125f814785bd83f4ace01da5b6baa80fdcf5a9c81e60dcd03896c067
                 sudo flatpak install -y --noninteractive --bundle "$RUNNER_TEMP/orca.flatpak"
@@ -313,11 +264,11 @@ jobs:
               Linux/prusaslicer)
                 # Seit 2.9 gibt es PrusaSlicer für Linux nur als Flatpak; die
                 # Commit-Kennung ist die Prüfsumme des Inhalts.
-                foreign dl.flathub.org sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-                foreign dl.flathub.org sudo flatpak install -y --noninteractive flathub com.prusa3d.PrusaSlicer
+                sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+                sudo flatpak install -y --noninteractive flathub com.prusa3d.PrusaSlicer
                 # 2.9.7, wie am Arbeitsplatz gemessen (RM-1914): der Commit von
                 # refs/heads/app/com.prusa3d.PrusaSlicer/x86_64/stable am 11.11.2026.
-                foreign dl.flathub.org sudo flatpak update -y --noninteractive \
+                sudo flatpak update -y --noninteractive \
                   --commit=22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641 com.prusa3d.PrusaSlicer
                 test "$(flatpak info --show-commit com.prusa3d.PrusaSlicer)" = 22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641
                 flatpak info com.prusa3d.PrusaSlicer | sed -n 1,12p ;;
@@ -379,7 +330,7 @@ jobs:
           done
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '05', '--shell', 'bash']
+                     '--number', '04', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Ausgewählte Slicertests
         shell: python
@@ -479,7 +430,7 @@ jobs:
           fi
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '06', '--shell', 'bash']
+                     '--number', '05', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Auswahl vollständig gefahren
         if: success() || failure()
@@ -495,7 +446,7 @@ jobs:
           test -s "$RUNNER_TEMP/auswahl-gefahren"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '07', '--shell', 'bash']
+                     '--number', '06', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Artefakt sichern (verschließen)
         if: always()
@@ -506,7 +457,7 @@ jobs:
           SOLIDON_IF_EMPTY: warn
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/08" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/07" <<'SOLIDON_PATHS'
           ${{ runner.temp }}/berichte/
           SOLIDON_PATHS
       - name: Artefakt sichern
@@ -514,7 +465,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slicerauswahl-${{ matrix.os }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/08/
+          path: ${{ runner.temp }}/solidon-ci/boxes/07/
           if-no-files-found: warn
           retention-days: 1
       - name: Protokoll verschließen
