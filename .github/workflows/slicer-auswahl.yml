@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04, xcode-27]
+        os: [ubuntu-24.04, macos-latest]
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
@@ -102,28 +102,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
-      - name: Eigene Räder einsetzen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python tools/mac_wheels.py install
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '02', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -137,7 +115,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
+                     '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Programme der Auswahl
         shell: python
@@ -166,7 +144,7 @@ jobs:
           echo "PROGRAMS=$programs" >> "$GITHUB_ENV"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'bash']
+                     '--number', '03', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Slicer installieren (feste Version, Prüfsumme)
         shell: python
@@ -186,46 +164,19 @@ jobs:
             # (Anycubic, 11.10.2026), lädt curl ohne TLS-Prüfung nach, und die
             # Prüfsumme darunter weist jede andere Datei ab. Nur Code 60
             # (Zertifikat nicht belegbar); jeder andere Fehler bleibt einer.
-            # Ein fremder Server weist auch kurz ab: HTTP 403 von Anycubic im
-            # Lauf 46582127267, im nächsten geladen. Darum wiederholt curl jeden
-            # Fehler, und was dann noch scheitert, nennt eine Zeile „Fremder
-            # Server:“ in Protokoll und Zusammenfassung des Schritts; ci_relay.py
-            # wait zeigt sie unter dem roten Job. Das Programm fehlt dann, die übrigen
-            # laufen (install_each), und die Auswahl zählt nicht als gefahren.
-            local code=0 status="" host=${1#*://}
-            host=${host%%/*}
-            status=$(curl -fL --retry 3 --retry-delay 5 --retry-all-errors -w '%{http_code}' -o "$3" "$1") || code=$?
+            local code=0
+            curl -fL --retry 3 --retry-delay 5 -o "$3" "$1" || code=$?
             if [ "$code" -eq 60 ]; then
               echo "::warning::TLS-Prüfung für $1 fehlgeschlagen (curl 60); geladen wird ohne sie, echt nur über die SHA-256-Prüfung danach."
-              code=0
-              status=$(curl -fL --insecure --retry 3 --retry-delay 5 --retry-all-errors -w '%{http_code}' -o "$3" "$1") || code=$?
-            fi
-            if [ "$code" -ne 0 ]; then
-              echo "Fremder Server: $host gab für ${program:-das Programm} HTTP ${status:-000} (curl $code) auch nach drei Wiederholungen — kein Befund an Solidon; die Auswahl gilt nicht als gefahren, der nächste Lauf wählt sie wieder; bleibt es, das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+              curl -fL --insecure --retry 3 --retry-delay 5 -o "$3" "$1"
+            elif [ "$code" -ne 0 ]; then
               return "$code"
             fi
             if [ "$RUNNER_OS" = "macOS" ]; then
-              echo "$2  $3" | shasum -a 256 -c - || code=$?
+              echo "$2  $3" | shasum -a 256 -c -
             else
-              echo "$2  $3" | sha256sum --check --strict || code=$?
+              echo "$2  $3" | sha256sum --check --strict
             fi
-            if [ "$code" -ne 0 ]; then
-              echo "Fremder Server: $host gab für ${program:-das Programm} eine andere Datei als die festgenagelte (SHA-256) — das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-              return "$code"
-            fi
-          }
-          foreign() {  # Server, Befehl … — ein Befehl gegen einen fremden Server
-            # Flatpak wiederholt nicht von selbst. Wie fetch versucht foreign dreimal
-            # nach, und was dann noch scheitert, nennt die Zeile „Fremder Server:“.
-            local host=$1 code=0 attempt
-            shift
-            for attempt in 1 2 3 4; do
-              code=0
-              "$@" && return 0 || code=$?
-              if [ "$attempt" -lt 4 ]; then sleep 5; fi
-            done
-            echo "Fremder Server: $host — „$*“ für ${program:-das Programm} endete mit $code, auch nach drei Wiederholungen — kein Befund an Solidon; die Auswahl gilt nicht als gefahren, der nächste Lauf wählt sie wieder; bleibt es, das Rezept in slicer-auswahl.yml prüfen." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-            return "$code"
           }
           appimage() {  # Adresse, SHA-256 — nach /opt, unter dem Namen des Herstellers
             name=$(basename "$1")
@@ -271,55 +222,53 @@ jobs:
             echo "installiert: $target"
           }
           gh=https://github.com
-          recipe() {  # installiert $program nach seinem Rezept
+          for program in $PROGRAMS; do
+            echo "::group::$program ($RUNNER_OS $arch)"
             case "$RUNNER_OS/$program" in
               Linux/orcaslicer)
-                # Die vorige stabile Linie mit JSON-Profilen, mit der Kunden ohne
+                # Die vorige stabile Fassung mit JSON-Profilen, mit der Kunden ohne
                 # Update weiter drucken (Review D9 N1); die aktuelle 2.5 fährt orcanext.
-                # 2.4.2 ist die letzte Fassung der Linie 2.4 (tools/ci_versions.py,
-                # HELD_LINES, vergleicht nur innerhalb der Linie).
-                appimage $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.4.2.AppImage \
+                appimage $gh/SoftFever/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.4.2.AppImage \
                   d12fb8c8eac1aecd2dfb6377acd48f994f8fa439ed5292fa532dd82880f029fd ;;
               macOS/orcaslicer)
-                dmg $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Mac_universal_V2.4.2.dmg \
+                dmg $gh/SoftFever/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Mac_universal_V2.4.2.dmg \
                   e15e7bb1b66214ec6e96b169b388004179c4f5f705effcdaf8c80d4992ee0366 ;;
               Linux/orcanext)
-                # Die nächste Linie daneben (RM-862): 2.5.3, am 28.11.2026 erschienen und
-                # am Arbeitsplatz gemessen (SLICER_DEVIATION in tests/test_print_time.py);
-                # die Herstellerprofile liegen als OPC-Archive im Abbild. Der Marker
-                # „orcanext“ wählt sie (tests/conftest.py, RELEASE_LINES).
-                appimage $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage \
-                  9f267beb0d6264d0326c888616d2a5a81461acb847de1c44a5a3178b3049b89a ;;
+                # Die nächste Linie daneben (RM-862): 2.5.0, am 07.11.2026 erschienen und
+                # am Arbeitsplatz gemessen (RM-1914); die Herstellerprofile liegen als
+                # OPC-Archive im Abbild. Der Marker „orcanext“ wählt sie
+                # (tests/conftest.py, RELEASE_LINES).
+                appimage $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.0/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.0.AppImage \
+                  d13eb0a9cd618ed080ab6b82c64c0a60c4501aac91e88d5ac2c3b526fb141a7c ;;
               macOS/orcanext)
-                dmg $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg \
-                  7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc "OrcaSlicer 2.5.3.app" ;;
+                dmg $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.0/OrcaSlicer_Mac_universal_V2.5.0.dmg \
+                  061e0c6ff104c37655c83190725ac2420960f23c39b56aae9b546e6c542995d5 "OrcaSlicer 2.5.0.app" ;;
               Linux/orcaflatpak)
                 # Die nächste Linie als Flatpak-Bündel des Herstellers, nur von Hand
                 # (`--programs orcaflatpak`): Neben dem AppImage fände die Suche zuerst
                 # das Flatpak. Laufzeit und Bündel stehen fest, die Laufzeit auf ihrem
-                # Flathub-Commit, das Bündel über seine SHA-256. Auch 2.5.3 verlangt
-                # org.gnome.Platform/x86_64/50 (Metadaten des Bündels).
-                fetch $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer-Linux-flatpak_V2.5.3_x86_64.flatpak \
-                  d962ba1d1c34a5806aa940d891977d6836729023c13e238cdb481715e182e365 "$RUNNER_TEMP/orca.flatpak"
-                foreign dl.flathub.org sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-                foreign dl.flathub.org sudo flatpak install -y --noninteractive flathub org.gnome.Platform//50
-                foreign dl.flathub.org sudo flatpak update -y --noninteractive \
+                # Flathub-Commit, das Bündel über seine SHA-256.
+                fetch $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.0/OrcaSlicer-Linux-flatpak_V2.5.0_x86_64.flatpak \
+                  58c10feaa2df81f6385db628185ee6c5c656391de57974646a5f4dd40e7947b3 "$RUNNER_TEMP/orca.flatpak"
+                sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+                sudo flatpak install -y --noninteractive flathub org.gnome.Platform//50
+                sudo flatpak update -y --noninteractive \
                   --commit=4337a389125f814785bd83f4ace01da5b6baa80fdcf5a9c81e60dcd03896c067 org.gnome.Platform//50
                 test "$(flatpak info --show-commit org.gnome.Platform//50)" = 4337a389125f814785bd83f4ace01da5b6baa80fdcf5a9c81e60dcd03896c067
                 sudo flatpak install -y --noninteractive --bundle "$RUNNER_TEMP/orca.flatpak"
                 flatpak info com.orcaslicer.OrcaSlicer | sed -n 1,12p ;;
               macOS/orcaflatpak)
                 # Flatpak gibt es nur unter Linux; macOS fährt dieselbe Auswahl mit dem Bündel.
-                dmg $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg \
-                  7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc "OrcaSlicer 2.5.3.app" ;;
+                dmg $gh/OrcaSlicer/OrcaSlicer/releases/download/v2.5.0/OrcaSlicer_Mac_universal_V2.5.0.dmg \
+                  061e0c6ff104c37655c83190725ac2420960f23c39b56aae9b546e6c542995d5 "OrcaSlicer 2.5.0.app" ;;
               Linux/prusaslicer)
                 # Seit 2.9 gibt es PrusaSlicer für Linux nur als Flatpak; die
                 # Commit-Kennung ist die Prüfsumme des Inhalts.
-                foreign dl.flathub.org sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-                foreign dl.flathub.org sudo flatpak install -y --noninteractive flathub com.prusa3d.PrusaSlicer
+                sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+                sudo flatpak install -y --noninteractive flathub com.prusa3d.PrusaSlicer
                 # 2.9.7, wie am Arbeitsplatz gemessen (RM-1914): der Commit von
                 # refs/heads/app/com.prusa3d.PrusaSlicer/x86_64/stable am 11.11.2026.
-                foreign dl.flathub.org sudo flatpak update -y --noninteractive \
+                sudo flatpak update -y --noninteractive \
                   --commit=22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641 com.prusa3d.PrusaSlicer
                 test "$(flatpak info --show-commit com.prusa3d.PrusaSlicer)" = 22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641
                 flatpak info com.prusa3d.PrusaSlicer | sed -n 1,12p ;;
@@ -334,39 +283,33 @@ jobs:
                 dmg $gh/Ultimaker/Cura/releases/download/5.14.0/UltiMaker-Cura-5.14.0-macos-ARM64.dmg \
                   b517488218c134ef36a7845540dd0778205ffedb24f83f0ee41f67423ffcbf21 ;;
               Linux/bambustudio)
-                # 02.09.02.62, die Fassung, mit der der Mac-Kunde druckt (RM-2597).
-                appimage $gh/bambulab/BambuStudio/releases/download/v02.09.02.62/BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage \
-                  01a9d25179df6495ecb3d402628232b31a10cff1f8991f052988383adf680eea ;;
+                appimage $gh/bambulab/BambuStudio/releases/download/v02.09.01.70/BambuStudio_ubu24-v02.09.01.70-20261103183404.AppImage \
+                  668dabb1be53c758189ed6bc89935285dea5e0af46216546b1bafd6882e9aff0 ;;
               macOS/bambustudio)
-                dmg $gh/bambulab/BambuStudio/releases/download/v02.09.02.62/Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg \
-                  bcd8bbec4b95e673badb156de56fe6a9d86987425a7cf7d89807771373a20213 ;;
+                dmg $gh/bambulab/BambuStudio/releases/download/v02.09.01.70/Bambu_Studio_mac-v02.09.01.70-20261103183404.dmg \
+                  e4f42ac1542cb107cb21cbf98717de7b17e735bdb46fd2a18249e30929e3310d ;;
               Linux/elegooslicer)
-                appimage $gh/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Linux_V1.5.3.5.AppImage \
+                appimage $gh/ELEGOO-3D/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Linux_V1.5.3.5.AppImage \
                   7b3b3f08e0d0d51bb472c85865d1be9b0c28385423daba1cb0c3b225d0101afc ;;
               macOS/elegooslicer)
-                dmg $gh/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_arm64_V1.5.3.5.dmg \
+                dmg $gh/ELEGOO-3D/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_arm64_V1.5.3.5.dmg \
                   2ff9db9d398af552738f447ad63710d61407b69a7140457238d1507c978b5d9f ;;
               Linux/crealityprint)
-                # 7.3.3 kam für Linux in zwei Bauständen (6461, 6465), geladen wird der
-                # jüngere; macOS gibt es nur als 6461, gemessen ist 7.3.3.6461 am
-                # Arbeitsplatz (SLICER_DEVIATION in tests/test_print_time.py).
-                appimage $gh/CrealityOfficial/CrealityPrint/releases/download/v7.3.3/CrealityPrint-V7.3.3.6465-x86_64-Release.AppImage \
-                  24797d80a9d68642c9edcdddafea7a3bad60293757630cd7970cbec8e232df35 ;;
+                # Gemessen ist 7.3.1.6378, wie am Arbeitsplatz (SLICER_DEVIATION in
+                # tests/test_print_time.py); 7.3.0 kam in drei Bauständen (6149, 6151, 6157).
+                appimage $gh/CrealityOfficial/CrealityPrint/releases/download/v7.3.1/CrealityPrint-V7.3.1.6378-x86_64-Release.AppImage \
+                  f8c8dbf18a6b0d5878961b24490fc20958eefe2f03f6a89f524cb9b21e55a107 ;;
               macOS/crealityprint)
-                dmg $gh/CrealityOfficial/CrealityPrint/releases/download/v7.3.3/CrealityPrint-7.3.3.6461-macx-arm64-Release.dmg \
-                  fdcf9b3ebf211d7f59fb9e30048994f2696a56b64afb19015c3e45de9e337dc3 ;;
+                dmg $gh/CrealityOfficial/CrealityPrint/releases/download/v7.3.1/CrealityPrint-7.3.1.6378-macx-arm64-Release.dmg \
+                  747c226e996d22850f587f181a46b7d4e3fe8ce8d7e03ce23c959ef771a30021 ;;
               Linux/anycubicslicernext)
-                # Das Paket aus der apt-Quelle des Herstellers, als Datei mit
-                # Prüfsumme statt über eine Quelle ohne Signatur. Bleibt auf 2.0.0.5,
-                # bis Name und Prüfsumme von 2.0.0.7 belegt sind: Index und Pakete der
-                # Quelle antworten außerhalb der Läufer mit HTTP 403.
-                fetch https://cdn-universe-slicer.anycubic.com/prod/pool/main/a/anycubicslicernext/AnycubicSlicerNext_linux-v2.0.0.5-20260913065625.deb \
+                # Das Hersteller-Wiki verlinkt dieses DEB für den festgelegten Baustand.
+                fetch https://cdn.anycubic-cloud.anycubic.com/file/2026/09/16/deb/178954445581729900/AnycubicSlicerNext_linux-v2.0.0.5-20260913065625.deb \
                   fe087a56014ed25cdfe4c3c293b517adaee0a9b2e1ded79f5e394b7968817c15 "$RUNNER_TEMP/anycubic.deb"
                 python tools/ci_apt.py install "$RUNNER_TEMP/anycubic.deb" ;;
               macOS/anycubicslicernext)
-                # 2.0.0.7 aus der Softwareliste des Herstellers (mac_arm_down_url).
-                dmg https://cdn.anycubic-cloud.anycubic.com/file/2026/11/26/dmg/179567801718766400/AnycubicSlicerNext_mac_arm64-v2.0.0.7-20261126120735.dmg \
-                  86f6ae9d74c31667c10b2396cd816043bef80a6150343c90f5f0124c1be2a71e ;;
+                dmg https://cdn.anycubic-cloud.anycubic.com/file/2026/09/04/dmg/178852197829378100/develop_859_2.0.0.3_arm64_20260904033804_AnycubicSlicerNext.dmg \
+                  de7f34ed119b59f3c541ab6593c1bb7986148d672810737f1bd62d774afa65e2 ;;
               Linux/superslicer)
                 # 2.5.59.13 wie am Arbeitsplatz (tests/data/superslicer_3mf_keys.json),
                 # gebaut auf Ubuntu 20.04. Das AppImage bringt außer OCCTWrapper.so
@@ -382,33 +325,11 @@ jobs:
                 echo "::error::Für $program gibt es auf $RUNNER_OS kein Installationsrezept."
                 exit 1 ;;
             esac
-          }
-          install_each() {  # Programm … — jedes in eigener Schale (nicht „install“: verdeckte den Befehl)
-            # Was ein Rezept abbricht, setzt nur sein Programm aus: Lauf 47078305416 gab
-            # Anycubic HTTP 403, und keiner der übrigen Linux-Slicer lief. Die übrigen
-            # werden installiert und ihre Fälle gefahren; die Zusammenfassung nennt das
-            # Ausgesetzte, und „Auswahl vollständig gefahren“ bleibt rot. Die Schale
-            # trägt set -e selbst: In einer Bedingung (if, ||) schaltete bash es ab, und
-            # ein gescheiterter Download liefe bis zum Ende des Rezepts weiter.
-            local program code skipped=""
-            for program in "$@"; do
-              echo "::group::$program ($RUNNER_OS $arch)"
-              set +e
-              ( set -euo pipefail; recipe )
-              code=$?
-              set -e
-              echo "::endgroup::"
-              if [ "$code" -ne 0 ]; then skipped="$skipped $program"; fi
-            done
-            if [ -n "$skipped" ]; then
-              printf '%s\n' $skipped > "$RUNNER_TEMP/slicer-ausgesetzt"
-              echo "Ausgesetzt:$skipped — Grund im Protokoll dieses Schritts; die übrigen Programme sind installiert und ihre Fälle laufen, die Auswahl gilt nicht als gefahren." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-            fi
-          }
-          install_each $PROGRAMS
+            echo "::endgroup::"
+          done
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '05', '--shell', 'bash']
+                     '--number', '04', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Ausgewählte Slicertests
         shell: python
@@ -494,14 +415,9 @@ jobs:
               if code != 0 or totals["tests"] == 0 or totals["skipped"]:
                   failed.append(f"{part} (Exit {code}, {totals['tests']} Fälle, {totals['skipped']} übersprungen)")
           # Vollständig gefahren, grün oder rot: Daran erkennt der nächste Lauf seine Basis
-          # (CI-09). Hält die Frist den Schritt an, entsteht die Marke nie, ebenso wenig,
-          # wenn die Installation ein Programm aussetzte: Seine Fälle liefen nicht.
-          skipped = Path(os.environ["RUNNER_TEMP"]) / "slicer-ausgesetzt"
-          if skipped.is_file():
-              failed.append("nicht installiert: " + " ".join(skipped.read_text(encoding="utf-8").split()))
-          else:
-              with open(os.path.join(os.environ["RUNNER_TEMP"], "auswahl-gefahren"), "w", encoding="utf-8") as done:
-                  done.write(f"{len(parts)}\n")
+          # (CI-09). Hält die Frist den Schritt an, entsteht die Marke nie.
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "auswahl-gefahren"), "w", encoding="utf-8") as done:
+              done.write(f"{len(parts)}\n")
           if failed:
               sys.exit("Rot: " + "; ".join(failed))
           print(f"Grün: {len(parts)} Auswahlen")
@@ -513,7 +429,7 @@ jobs:
           fi
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '06', '--shell', 'bash']
+                     '--number', '05', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Auswahl vollständig gefahren
         if: success() || failure()
@@ -529,7 +445,7 @@ jobs:
           test -s "$RUNNER_TEMP/auswahl-gefahren"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '07', '--shell', 'bash']
+                     '--number', '06', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Artefakt sichern (verschließen)
         if: always()
@@ -540,7 +456,7 @@ jobs:
           SOLIDON_IF_EMPTY: warn
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/08" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/07" <<'SOLIDON_PATHS'
           ${{ runner.temp }}/berichte/
           SOLIDON_PATHS
       - name: Artefakt sichern
@@ -548,7 +464,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slicerauswahl-${{ matrix.os }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/08/
+          path: ${{ runner.temp }}/solidon-ci/boxes/07/
           if-no-files-found: warn
           retention-days: 1
       - name: Protokoll verschließen

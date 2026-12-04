@@ -59,7 +59,7 @@ concurrency:
 jobs:
   quelle:
     name: Quelle holen
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: write
@@ -87,7 +87,7 @@ jobs:
   quality:
     name: Stil und Format
     needs: [quelle]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Bauwerkzeug holen
@@ -214,7 +214,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025-vs2026, ubuntu-26.04, xcode-27]
+        os: [windows-latest, ubuntu-24.04, macos-latest]
         shard: [0, 1, 2]
     env:
       PYTHONUTF8: "1"
@@ -305,28 +305,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
-      - name: Eigene Räder einsetzen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python tools/mac_wheels.py install
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -340,7 +318,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'default']
+                     '--number', '03', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Konturverkettung übersetzen
         shell: python
@@ -355,7 +333,7 @@ jobs:
           python tools/build_slice_core.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '05', '--shell', 'default']
+                     '--number', '04', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Typen auf der Zielplattform
         id: types
@@ -372,7 +350,7 @@ jobs:
           python -m mypy
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '06', '--shell', 'default']
+                     '--number', '05', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Typen der Tests gegen die Sperrklinke
         id: test_types
@@ -389,7 +367,7 @@ jobs:
           python tools/mypy_ratchet.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '07', '--shell', 'default']
+                     '--number', '06', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Tests
         if: success() || steps.types.outcome == 'failure' || steps.test_types.outcome == 'failure'
@@ -427,7 +405,7 @@ jobs:
           exit "$status"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '08', '--shell', 'bash']
+                     '--number', '07', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Kernprüfbericht sichern (verschließen)
         if: always()
@@ -438,7 +416,7 @@ jobs:
           SOLIDON_IF_EMPTY: error
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/09" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/08" <<'SOLIDON_PATHS'
           reports/core/
           SOLIDON_PATHS
       - name: Kernprüfbericht sichern
@@ -446,7 +424,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tests-core-${{ matrix.os }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/09/
+          path: ${{ runner.temp }}/solidon-ci/boxes/08/
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -476,7 +454,7 @@ jobs:
   linux-keyring:
     name: Freischaltung gegen gnome-keyring (Linux)
     needs: [quelle]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Bauwerkzeug holen
@@ -567,7 +545,7 @@ jobs:
           import sys
 
           script = r'''
-          python tools/ci_apt.py install --no-install-recommends gnome-keyring dbus dbus-x11 polkitd pkexec policykit-1-gnome libpam-systemd xvfb xauth xdotool
+          python tools/ci_apt.py install --no-install-recommends gnome-keyring dbus dbus-x11 policykit-1 policykit-1-gnome libpam-systemd xvfb xauth xdotool
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '03', '--shell', 'default']
@@ -671,7 +649,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025-vs2026, ubuntu-26.04, xcode-27]
+        os: [windows-latest, ubuntu-24.04, macos-latest]
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -744,28 +722,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
-      - name: Eigene Räder einsetzen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python tools/mac_wheels.py install
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '02', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -779,7 +735,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
+                     '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Konturverkettung übersetzen
         shell: python
@@ -794,7 +750,7 @@ jobs:
           python tools/build_slice_core.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'default']
+                     '--number', '03', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Gerätekennung und Käuferweg ohne Netz
         if: runner.os == 'macOS'
@@ -810,7 +766,7 @@ jobs:
           python tools/check_trial_platform.py . --output reports/trial-platform-${{ runner.os }}.json
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '05', '--shell', 'default']
+                     '--number', '04', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Windows-Käuferweg als Standardbenutzer
         if: runner.os == 'Windows'
@@ -827,7 +783,7 @@ jobs:
           & tools/check_windows_trial.ps1 -Python (Get-Command python).Source -Worktree (Get-Location).Path -Output reports/trial-platform-Windows.json
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '06', '--shell', 'pwsh']
+                     '--number', '05', '--shell', 'pwsh']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Schlaf- und Weckfähigkeit nur lesen
         if: runner.os != 'Windows'
@@ -844,7 +800,7 @@ jobs:
           python tools/check_guest_suspend.py --output reports/guest-suspend-${{ runner.os }}.json
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '07', '--shell', 'default']
+                     '--number', '06', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Fensterverträge und Rendererfälle
         shell: python
@@ -871,7 +827,7 @@ jobs:
           fi
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '08', '--shell', 'bash']
+                     '--number', '07', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Fenstervertrags- und Rendererberichte sichern (verschließen)
         if: always()
@@ -882,7 +838,7 @@ jobs:
           SOLIDON_IF_EMPTY: error
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/09" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/08" <<'SOLIDON_PATHS'
           reports/
           SOLIDON_PATHS
       - name: Fenstervertrags- und Rendererberichte sichern
@@ -890,7 +846,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tests-contracts-${{ matrix.os }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/09/
+          path: ${{ runner.temp }}/solidon-ci/boxes/08/
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -921,7 +877,7 @@ jobs:
     name: Fenster- und Slicertests zum Push
     needs: [quelle]
     if: inputs.tests_only != true && (github.event.inputs.event == 'push' && startsWith(github.event.inputs.ref, 'refs/heads/'))
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
       window_count: ${{ steps.selection.outputs.window_count }}
@@ -1051,7 +1007,7 @@ jobs:
     name: Fenster- und Rendererdateien (Windows, Gruppe ${{ matrix.shard }})
     needs: [quelle]
     if: inputs.tests_only != true && (startsWith(github.event.inputs.ref, 'refs/tags/') || github.event.inputs.event == 'workflow_dispatch')
-    runs-on: windows-2025-vs2026
+    runs-on: windows-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -1251,28 +1207,6 @@ jobs:
           cache-dependency-path: |
             constraints.txt
             pyproject.toml
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
-      - name: Eigene Räder einsetzen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Eigene Räder einsetzen (macOS ARM)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python tools/mac_wheels.py install
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '01', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Abhängigkeiten
         shell: python
         env:
@@ -1286,7 +1220,7 @@ jobs:
           python -m pip install -c constraints.txt -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '02', '--shell', 'default']
+                     '--number', '01', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Konturverkettung übersetzen
         shell: python
@@ -1301,7 +1235,7 @@ jobs:
           python tools/build_slice_core.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '03', '--shell', 'default']
+                     '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Untergrenze mit macOS-Kernfällen, Fensterverträgen und Renderer prüfen
         if: runner.os == 'macOS'
@@ -1318,7 +1252,7 @@ jobs:
           python tools/run_macos_minimum.py
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '04', '--shell', 'default']
+                     '--number', '03', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Berichte der macOS-Untergrenze sichern (verschließen)
         if: always() && runner.os == 'macOS'
@@ -1329,7 +1263,7 @@ jobs:
           SOLIDON_IF_EMPTY: error
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/05" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/04" <<'SOLIDON_PATHS'
           reports/macos-minimum/
           SOLIDON_PATHS
       - name: Berichte der macOS-Untergrenze sichern
@@ -1337,7 +1271,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tests-macos-minimum
-          path: ${{ runner.temp }}/solidon-ci/boxes/05/
+          path: ${{ runner.temp }}/solidon-ci/boxes/04/
           if-no-files-found: error
           retention-days: 1
       - name: Protokoll verschließen
@@ -1374,7 +1308,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025-vs2026, ubuntu-22.04, macos-26]
+        os: [windows-latest, ubuntu-22.04, macos-26]
     env:
       MACOS_SIGNING_MODE: ${{ (github.event.inputs.ref == 'refs/heads/main' || startsWith(github.event.inputs.ref, 'refs/tags/')) && (vars.MACOS_SIGNING_MODE || 'unsigned') || 'unsigned' }}
     steps:
@@ -1463,12 +1397,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '02', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
       - name: Abhängigkeiten
         shell: python
         env:
@@ -1866,24 +1794,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '22', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Ad-hoc-Siegel des Bundles erneuern (macOS)
-        if: runner.os == 'macOS'
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Ad-hoc-Siegel des Bundles erneuern (macOS)"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          name=$(python -c "from app.branding import APP_NAME; print(APP_NAME)")
-          codesign --force --deep --sign - "dist/${name}.app"
-          codesign --verify --deep --strict --verbose=2 "dist/${name}.app"
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '23', '--shell', 'default']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Unsignierten macOS-App-Eingang packen
         if: runner.os == 'macOS'
         shell: python
@@ -1903,7 +1813,7 @@ jobs:
           shasum -a 256 "${name}-${version}-macos-$(uname -m).zip" | tee "${name}-${version}-macos-$(uname -m).zip.sha256"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '24', '--shell', 'default']
+                     '--number', '23', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Prüfsummen (Linux)
         if: runner.os == 'Linux'
@@ -1928,7 +1838,7 @@ jobs:
           done
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '25', '--shell', 'default']
+                     '--number', '24', '--shell', 'default']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Archiv hochladen (Linux) (verschließen)
         if: runner.os == 'Linux'
@@ -1939,7 +1849,7 @@ jobs:
           SOLIDON_IF_EMPTY: error
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/26" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/25" <<'SOLIDON_PATHS'
           dist/*-linux-x86_64.tar.gz
           dist/*-linux-x86_64.tar.gz.sha256
           dist/*.AppImage
@@ -1950,7 +1860,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: solidon3d-linux-release-input
-          path: ${{ runner.temp }}/solidon-ci/boxes/26/
+          path: ${{ runner.temp }}/solidon-ci/boxes/25/
           if-no-files-found: error
           retention-days: 1
       - name: Swift-Hülle gegenprüfen (macOS)
@@ -1969,7 +1879,7 @@ jobs:
           SOLIDON_IF_EMPTY: error
           SOLIDON_HIDDEN: "false"
         run: |
-          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/27" <<'SOLIDON_PATHS'
+          "$SOLIDON_PYTHON" "$SOLIDON_TOOL" pack --box "$RUNNER_TEMP/solidon-ci/boxes/26" <<'SOLIDON_PATHS'
           dist/*-macos-*.zip
           dist/*-macos-*.zip.sha256
           SOLIDON_PATHS
@@ -1978,7 +1888,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: solidon3d-macos-app-input-${{ runner.arch }}
-          path: ${{ runner.temp }}/solidon-ci/boxes/27/
+          path: ${{ runner.temp }}/solidon-ci/boxes/26/
           if-no-files-found: error
           retention-days: 1
       - name: Protokoll verschließen
@@ -2005,10 +1915,10 @@ jobs:
           overwrite: true
 
   linux-flatpak:
-    name: Flatpak (ubuntu-26.04)
+    name: Flatpak (ubuntu-24.04)
     needs: [quelle, package]
     if: inputs.tests_only != true && (startsWith(github.event.inputs.ref, 'refs/tags/') || github.event.inputs.event == 'workflow_dispatch')
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: read
@@ -2108,7 +2018,7 @@ jobs:
 
           script = r'''
           set -euo pipefail
-          python tools/ci_apt.py install --no-install-recommends flatpak flatpak-builder elfutils librsvg2-common xvfb xauth polkitd pkexec gnome-keyring dbus
+          python tools/ci_apt.py install --no-install-recommends flatpak flatpak-builder elfutils librsvg2-common xvfb xauth policykit-1 gnome-keyring dbus
           flatpak remote-add --if-not-exists --user flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub \
@@ -2282,7 +2192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-26.04]
+        os: [ubuntu-22.04, ubuntu-24.04]
     steps:
       - name: Bauwerkzeug holen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2337,7 +2247,7 @@ jobs:
 
           script = r'''
           set -euo pipefail
-          python tools/ci_apt.py install --no-install-recommends libegl1 libgl1 libvulkan1 mesa-vulkan-drivers xvfb xauth polkitd pkexec gnome-keyring dbus
+          python tools/ci_apt.py install --no-install-recommends libegl1 libgl1 libvulkan1 mesa-vulkan-drivers xvfb xauth policykit-1 gnome-keyring dbus
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
@@ -2466,7 +2376,7 @@ jobs:
     name: Linux-Releaseakte prüfen
     needs: [quelle, package, linux-flatpak, linux-release-start, quality, suite, window-contracts, windows, linux-keyring, macos-minimum]
     if: inputs.tests_only != true && (startsWith(github.event.inputs.ref, 'refs/tags/') || github.event.inputs.event == 'workflow_dispatch')
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: read
@@ -2574,10 +2484,8 @@ jobs:
             expected=$(awk '{print $1}' "$package.sha256")
             [ "$(sha256sum "$package" | awk '{print $1}')" = "$expected" ] || { echo "Geändertes Linux-Paket: $package"; exit 1; }
           done
-          # In `build/` liegt hier nur, was `hash_lock.py --install` anlegt
-          # (Bauumgebung, Anforderungen, Bericht): Der Prüfjob checkt aus und lädt
-          # Artefakte, gebaut wird woanders (Tag-Lauf 9, 03.09.2026). Die Pakete
-          # kommen für die Releaseakte dazu.
+          # `build/` gibt es hier nicht: Der Prüfjob checkt nur aus und lädt
+          # Artefakte, gebaut wird woanders (Tag-Lauf 9, 03.09.2026).
           mkdir -p build
           cp "$appimage" "$flatpak" build/
           while IFS= read -r entry; do
@@ -2679,7 +2587,7 @@ jobs:
     name: Windows-Installer ohne Signierrechte bauen
     needs: [quelle, package]
     if: inputs.tests_only != true && (startsWith(github.event.inputs.ref, 'refs/tags/') || github.event.inputs.event == 'workflow_dispatch')
-    runs-on: windows-2025-vs2026
+    runs-on: windows-latest
     timeout-minutes: 120
     permissions:
       contents: read
@@ -2956,7 +2864,7 @@ jobs:
     name: Windows-Releaseakte prüfen
     needs: [quelle, windows-installer, quality, suite, window-contracts, windows, linux-keyring, macos-minimum]
     if: inputs.tests_only != true && (success())
-    runs-on: windows-2025-vs2026
+    runs-on: windows-latest
     timeout-minutes: 120
     permissions:
       contents: read
@@ -3066,7 +2974,7 @@ jobs:
           if ($setup.Count -ne 1 -or -not (Test-Path -LiteralPath "$($setup[0].FullName).sha256")) { throw "Finaler Windows-Installer fehlt oder ist mehrdeutig." }
           $setupLine = (Get-Content -Raw "$($setup[0].FullName).sha256").Trim()
           if ($setupLine -notmatch '^([0-9a-f]{64})  Solidon3D-Setup-\d+\.\d+\.\d+\.exe$' -or (Get-FileHash -LiteralPath $setup[0].FullName -Algorithm SHA256).Hash.ToLower() -ne $Matches[1]) { throw "Geänderter finaler Windows-Installer." }
-          # Das Paket nach `build/` — siehe Linux-Prüfjob.
+          # `build/` gibt es hier nicht — siehe Linux-Prüfjob.
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item -LiteralPath $setup[0].FullName -Destination build/$($setup[0].Name)
           # **Seit 0.5.0 blockiert die Releaseakte** (RM-115) — siehe Linux-Prüfjob.
@@ -3136,7 +3044,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-latest
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -3760,7 +3668,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-latest
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -3855,7 +3763,7 @@ jobs:
           archive=$(find app-input -maxdepth 1 -type f -name "Solidon3D-*-macos-${{ matrix.machine_arch }}.zip")
           [ -n "$archive" ] && [ -f "$archive.sha256" ]
           checksum=$(cat "$archive.sha256")
-          [[ "$checksum" =~ ^([0-9a-f]{64})[[:space:]][[:space:]]Solidon3D-[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?-macos-${{ matrix.machine_arch }}\.zip$ ]]
+          [[ "$checksum" =~ ^([0-9a-f]{64})[[:space:]][[:space:]]Solidon3D-[0-9]+\.[0-9]+\.[0-9]+-macos-${{ matrix.machine_arch }}\.zip$ ]]
           [ "$(shasum -a 256 "$archive" | awk '{print $1}')" = "${BASH_REMATCH[1]}" ] || { echo "Geänderter App-Baum."; exit 1; }
           while IFS= read -r entry; do
             trimmed=${entry%/}
@@ -3977,7 +3885,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-latest
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -4524,7 +4432,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-latest
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -4572,12 +4480,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.10"
-      - name: Eigene Räder holen (macOS ARM)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/solidon-mac-wheels
-          key: mac-wheels-${{ hashFiles('packaging/mac-wheels.toml') }}
       - name: Abhängigkeiten der Zielumgebung
         shell: python
         env:
@@ -4655,7 +4557,7 @@ jobs:
           package=$(find release-download -maxdepth 1 -type f -name "Solidon3D-*-macos-${{ matrix.machine_arch }}.pkg")
           [ -n "$package" ] && [ -f "$package.sha256" ]
           [ "$(shasum -a 256 "$package" | awk '{print $1}')" = "$(awk '{print $1}' "$package.sha256")" ] || { echo "Geänderter finaler macOS-Installer."; exit 1; }
-          # Das Paket nach `build/` — siehe Linux-Prüfjob.
+          # `build/` gibt es hier nicht — siehe Linux-Prüfjob.
           mkdir -p build
           cp "$package" "build/$(basename "$package")"
           sbom=$(find release-app/Solidon3D.app -type f -name Solidon3D.cdx.json)
@@ -4680,7 +4582,7 @@ jobs:
           script = r'''
           set -euo pipefail
           package=$(find release-download -maxdepth 1 -type f -name "Solidon3D-*-macos-${{ matrix.machine_arch }}.pkg")
-          [[ "$package" =~ Solidon3D-([0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?)-macos- ]]
+          [[ "$package" =~ Solidon3D-([0-9]+\.[0-9]+\.[0-9]+)-macos- ]]
           version=${BASH_REMATCH[1]}
           # Das Paket ist nicht umziehbar (tools/make_macos_package.py,
           # COMPONENT_SETTINGS): Sonst aktualisierte Apples Installer eine
@@ -4696,10 +4598,9 @@ jobs:
           installed=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Solidon3D.app/Contents/Info.plist) || { echo "In /Applications liegt kein Solidon3D — das Paket hat eine andere Kopie aktualisiert."; exit 1; }
           [ "$installed" = "$version" ] || { echo "In /Applications liegt $installed statt $version."; exit 1; }
           rm -rf release-app
-          # In jedem Modus: Auch das unsignierte Paket trägt ein gültiges Ad-hoc-Siegel
-          # (Paketjob, „Ad-hoc-Siegel des Bundles erneuern“), und hier zeigt sich, ob es
-          # Paket und Installer übersteht.
-          codesign --verify --deep --strict --verbose=2 /Applications/Solidon3D.app
+          if [ "$MACOS_SIGNING_MODE" != unsigned ]; then
+            codesign --verify --deep --strict --verbose=2 /Applications/Solidon3D.app
+          fi
           if [ "$MACOS_SIGNING_MODE" = notarized ]; then
             spctl --assess --type execute --verbose=2 /Applications/Solidon3D.app
           fi

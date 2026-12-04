@@ -61,7 +61,7 @@ concurrency:
 jobs:
   quelle:
     name: Quelle holen
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: write
@@ -96,17 +96,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025-vs2026, ubuntu-26.04, xcode-27]
+        os: [windows-2025, ubuntu-24.04, macos-15]
         exclude:
-          - os: ${{ !inputs.windows && 'windows-2025-vs2026' || 'keine' }}
-          - os: ${{ !inputs.linux && 'ubuntu-26.04' || 'keine' }}
-          - os: ${{ !inputs.macos && 'xcode-27' || 'keine' }}
+          - os: ${{ !inputs.windows && 'windows-2025' || 'keine' }}
+          - os: ${{ !inputs.linux && 'ubuntu-24.04' || 'keine' }}
+          - os: ${{ !inputs.macos && 'macos-15' || 'keine' }}
     env:
       PYTHONUTF8: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      SOLIDON_PLATFORM: ${{ matrix.os == 'windows-2025-vs2026' && 'windows' || matrix.os == 'ubuntu-26.04' && 'linux' || matrix.os == 'xcode-27' && 'macos' || '' }}
-      SOLIDON_RUNTIME: ${{ matrix.os == 'windows-2025-vs2026' && 'win-x64' || matrix.os == 'ubuntu-26.04' && 'linux-x64' || matrix.os == 'xcode-27' && 'osx-arm64' || '' }}
+      SOLIDON_PLATFORM: ${{ matrix.os == 'windows-2025' && 'windows' || matrix.os == 'ubuntu-24.04' && 'linux' || matrix.os == 'macos-15' && 'macos' || '' }}
+      SOLIDON_RUNTIME: ${{ matrix.os == 'windows-2025' && 'win-x64' || matrix.os == 'ubuntu-24.04' && 'linux-x64' || matrix.os == 'macos-15' && 'osx-arm64' || '' }}
     steps:
       - name: Bauwerkzeug holen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
