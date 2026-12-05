@@ -303,8 +303,9 @@ jobs:
                 dmg $gh/CrealityOfficial/CrealityPrint/releases/download/v7.3.1/CrealityPrint-7.3.1.6378-macx-arm64-Release.dmg \
                   747c226e996d22850f587f181a46b7d4e3fe8ce8d7e03ce23c959ef771a30021 ;;
               Linux/anycubicslicernext)
-                # Das Hersteller-Wiki verlinkt dieses DEB für den festgelegten Baustand.
-                fetch https://cdn.anycubic-cloud.anycubic.com/file/2026/09/16/deb/178954445581729900/AnycubicSlicerNext_linux-v2.0.0.5-20260913065625.deb \
+                # Das Paket aus der apt-Quelle des Herstellers, als Datei mit
+                # Prüfsumme statt über eine Quelle ohne Signatur.
+                fetch https://cdn-universe-slicer.anycubic.com/prod/pool/main/a/anycubicslicernext/AnycubicSlicerNext_linux-v2.0.0.5-20260913065625.deb \
                   fe087a56014ed25cdfe4c3c293b517adaee0a9b2e1ded79f5e394b7968817c15 "$RUNNER_TEMP/anycubic.deb"
                 python tools/ci_apt.py install "$RUNNER_TEMP/anycubic.deb" ;;
               macOS/anycubicslicernext)
