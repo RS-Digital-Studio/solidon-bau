@@ -49,7 +49,7 @@ concurrency:
 jobs:
   quelle:
     name: Quelle holen
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: write
@@ -77,7 +77,7 @@ jobs:
   style:
     name: Stil und Typen
     needs: [quelle]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Bauwerkzeug holen
@@ -201,7 +201,7 @@ jobs:
   suite:
     name: Suite (Teil ${{ matrix.shard }})
     needs: [quelle]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -421,7 +421,7 @@ jobs:
   window-contracts:
     name: Fensterverträge und Renderer
     needs: [quelle]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       QT_QPA_PLATFORM: offscreen
