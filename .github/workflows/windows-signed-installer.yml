@@ -66,7 +66,7 @@ concurrency:
 jobs:
   quelle:
     name: Quelle holen
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
     permissions:
       contents: write
@@ -97,7 +97,7 @@ jobs:
       contents: read
       actions: read
     if: github.event.inputs.ref == 'refs/heads/main'
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     timeout-minutes: 120
     steps:
       - name: Bauwerkzeug holen
@@ -186,7 +186,7 @@ jobs:
 
           script = r'''
           $ErrorActionPreference = 'Stop'
-          python -m pytest -q -p no:cacheprovider tests/test_sign_release.py tests/test_check_frozen_mcp.py tests/test_frozen_mcp_licence.py tests/test_frozen_mcp_qa.py tests/test_windows_signed_installer.py tests/test_ci_relay.py tests/test_ci_relay_runs.py
+          python -m pytest -q -p no:cacheprovider tests/test_sign_release.py tests/test_check_frozen_mcp.py tests/test_frozen_mcp_licence.py tests/test_frozen_mcp_qa.py tests/test_windows_signed_installer.py tests/test_ci_early_red.py tests/test_ci_lock.py tests/test_ci_relay.py tests/test_ci_relay_runs.py
           if ($LASTEXITCODE -ne 0) { throw "Die Tests der geänderten Signierorchestrierung sind nicht grün; kein Installer." }
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
@@ -214,10 +214,10 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '04', '--shell', 'pwsh']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Festen Inno-Setup-7-Compiler bereitstellen
+      - name: Festes Inno Setup bereitstellen
         shell: python
         env:
-          SOLIDON_STEP_NAME: "Festen Inno-Setup-7-Compiler bereitstellen"
+          SOLIDON_STEP_NAME: "Festes Inno Setup bereitstellen"
         run: |
           import os
           import subprocess
@@ -225,14 +225,8 @@ jobs:
 
           script = r'''
           $ErrorActionPreference = 'Stop'
-          # Unveränderliche Herstellerveröffentlichung, SHA-256 am Asset geprüft.
-          $download = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
-          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $download
-          $digest = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($digest -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') { throw "Der Inno-Setup-Download hat eine andere Prüfsumme." }
-          $folder = Join-Path $env:RUNNER_TEMP 'inno-7'
-          $process = Start-Process -FilePath $download -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', ('/DIR="' + $folder + '"')) -Wait -PassThru -WindowStyle Hidden
-          if ($process.ExitCode -ne 0) { throw "Inno Setup 7 konnte nicht eingerichtet werden." }
+          python tools/make_installer.py --pinned-compiler (Join-Path $env:RUNNER_TEMP 'inno-setup')
+          if ($LASTEXITCODE -ne 0) { throw "Das feste Inno Setup ist nicht bereit." }
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '05', '--shell', 'pwsh']
@@ -248,7 +242,7 @@ jobs:
 
           script = r'''
           $ErrorActionPreference = 'Stop'
-          python -m tools.windows_signed_installer build --work "$env:RUNNER_TEMP/windows-installer" --compiler "$env:RUNNER_TEMP/inno-7/ISCC.exe" --output "$env:RUNNER_TEMP/windows-installer-output"
+          python -m tools.windows_signed_installer build --work "$env:RUNNER_TEMP/windows-installer" --compiler "$env:SOLIDON_ISCC" --output "$env:RUNNER_TEMP/windows-installer-output"
           if ($LASTEXITCODE -ne 0) { throw "Der Windows-Installerbau ist nicht freigegeben." }
           'Der Installer enthält die geprüfte signierte Anwendung. Die Setup-Datei selbst muss lokal signiert und anschließend erneut geprüft werden; dieses Artefakt wird nicht veröffentlicht.' >> $env:GITHUB_STEP_SUMMARY
           '''
