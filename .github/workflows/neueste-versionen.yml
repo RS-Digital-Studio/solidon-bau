@@ -134,7 +134,7 @@ jobs:
           import sys
 
           script = r'''
-          python -m pip install --only-final :all: -e ".[dev,geom,ui,brep]"
+          python -m pip install -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '01', '--shell', 'default']
@@ -302,7 +302,7 @@ jobs:
           import sys
 
           script = r'''
-          python -m pip install --only-final :all: -e ".[dev,geom,ui,brep]"
+          python -m pip install -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '03', '--shell', 'default']
@@ -502,7 +502,7 @@ jobs:
           import sys
 
           script = r'''
-          python -m pip install --only-final :all: -e ".[dev,geom,ui,brep]"
+          python -m pip install -e ".[dev,geom,ui,brep]"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '02', '--shell', 'default']

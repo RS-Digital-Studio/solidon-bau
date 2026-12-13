@@ -2628,8 +2628,7 @@ jobs:
           [ "$(printf '%s\n' "$appimage_sbom" | sed '/^$/d' | wc -l | tr -d ' ')" = 1 ] || { echo "Die Stückliste des AppImage fehlt oder ist mehrdeutig."; exit 1; }
           # Die Linux-Grenze an den ausgelieferten Hüllen, nicht nur am Baum
           # des Paketjobs: Archiv und AppImage samt AppRun höchstens glibc
-          # 2.35, ohne Bibliotheken des Rechners (HOST_LIBRARIES in
-          # tools/check_glibc_floor.py).
+          # 2.35, ohne libstdc++ und libgcc_s (tools/check_glibc_floor.py).
           python tools/check_glibc_floor.py "$artifact"
           python tools/check_glibc_floor.py appimage-content/squashfs-root
           # Die Evidenz entsteht hier, wo äußere Pakete und SBOM zusammenliegen,
