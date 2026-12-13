@@ -317,29 +317,31 @@ jobs:
                 # Commit-Kennung ist die Prüfsumme des Inhalts.
                 foreign dl.flathub.org sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
                 foreign dl.flathub.org sudo flatpak install -y --noninteractive flathub com.prusa3d.PrusaSlicer
-                # 2.9.7, wie am Arbeitsplatz gemessen (RM-1914): der Commit von
-                # refs/heads/app/com.prusa3d.PrusaSlicer/x86_64/stable am 11.11.2026.
+                # 2.9.8, am Arbeitsplatz gemessen: der Commit von
+                # refs/heads/app/com.prusa3d.PrusaSlicer/x86_64/stable am 11.12.2026,
+                # Betreff „Release 2.9.8 (46c8105be3af)“. Die AppStream-Auskunft von
+                # Flathub nannte da noch 2.9.7.
                 foreign dl.flathub.org sudo flatpak update -y --noninteractive \
-                  --commit=22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641 com.prusa3d.PrusaSlicer
-                test "$(flatpak info --show-commit com.prusa3d.PrusaSlicer)" = 22caa5995fef8170cbed1d404f993996e5552e47159391666a7b096a85d8f641
+                  --commit=1e56c9157b538e72cbe2ba68ef8207deb7a37faef3c27a1d7bb760d4ff592bfa com.prusa3d.PrusaSlicer
+                test "$(flatpak info --show-commit com.prusa3d.PrusaSlicer)" = 1e56c9157b538e72cbe2ba68ef8207deb7a37faef3c27a1d7bb760d4ff592bfa
                 flatpak info com.prusa3d.PrusaSlicer | sed -n 1,12p ;;
               macOS/prusaslicer)
-                dmg $gh/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.dmg \
-                  f735f9d527823d159d9ac1e8f84ce1b74ea571e705e70e723bee546d070db60b ;;
+                dmg $gh/prusa3d/PrusaSlicer/releases/download/version_2.9.8/PrusaSlicer-2.9.8.dmg \
+                  5197755e24f3f11d354b8920b95dbaed20049ad4cea70656d2a7f7e98171a2c3 ;;
               Linux/cura)
-                # 5.14.0, wie am Arbeitsplatz gemessen (RM-1914).
-                appimage $gh/Ultimaker/Cura/releases/download/5.14.0/UltiMaker-Cura-5.14.0-linux-X64.AppImage \
-                  988a2a67cce7ee7b9b9a843aad65ec4754d2ceb0a72e70eeaf884b995b75990f ;;
+                # 5.14.1, am Arbeitsplatz nachgemessen (RM-1914).
+                appimage $gh/Ultimaker/Cura/releases/download/5.14.1/UltiMaker-Cura-5.14.1-linux-X64.AppImage \
+                  fd0979f43ae902caad727b39bd774d478138cb9aed95a8f2f011766d1daf94d8 ;;
               macOS/cura)
-                dmg $gh/Ultimaker/Cura/releases/download/5.14.0/UltiMaker-Cura-5.14.0-macos-ARM64.dmg \
-                  b517488218c134ef36a7845540dd0778205ffedb24f83f0ee41f67423ffcbf21 ;;
+                dmg $gh/Ultimaker/Cura/releases/download/5.14.1/UltiMaker-Cura-5.14.1-macos-ARM64.dmg \
+                  9c0e722f2ee3d77ceca984b39f341cc62c7284ea3ffd8836776ffdd6f034f3c5 ;;
               Linux/bambustudio)
-                # 02.09.02.62, die Fassung, mit der der Mac-Kunde druckt (RM-2597).
-                appimage $gh/bambulab/BambuStudio/releases/download/v02.09.02.62/BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage \
-                  01a9d25179df6495ecb3d402628232b31a10cff1f8991f052988383adf680eea ;;
+                # 02.09.02.65, die neueste der Linie 2.9.2, mit der der Mac-Kunde druckt (RM-2597).
+                appimage $gh/bambulab/BambuStudio/releases/download/v02.09.02.65/BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage \
+                  7a94fed5e851157dd6ec18877a7657dd6d6407284c592736d3144555ed5bc04c ;;
               macOS/bambustudio)
-                dmg $gh/bambulab/BambuStudio/releases/download/v02.09.02.62/Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg \
-                  bcd8bbec4b95e673badb156de56fe6a9d86987425a7cf7d89807771373a20213 ;;
+                dmg $gh/bambulab/BambuStudio/releases/download/v02.09.02.65/Bambu_Studio_v02.09.02.65-20261207204539.dmg \
+                  9e7b79a3f78fa1513fc9521db5f8d38b8d96140660b318cdfe978df53e02f1c8 ;;
               Linux/elegooslicer)
                 appimage $gh/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Linux_V1.5.3.5.AppImage \
                   7b3b3f08e0d0d51bb472c85865d1be9b0c28385423daba1cb0c3b225d0101afc ;;
