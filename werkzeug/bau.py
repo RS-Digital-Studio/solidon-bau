@@ -77,7 +77,7 @@ _PYTEST_TIME = r"(?: in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)"
 #: nur Zahlen, Ausgänge und feste Wörter, keine Namen von Dateien, Tests oder Pfaden.
 #: Sollwertdateien stehen als Nummer, Testprojekte als Zahlenfolge.
 #: Die Bibliotheken, die ``natives.sh rest`` baut, stehen als feste Wörter.
-_NATIVE = r"(?:GEOS|HarfBuzz|Manifold|Qhull|V-HACD|wgpu)"
+_NATIVE = r"(?:GEOS|HarfBuzz|Manifold|Qhull|wgpu)"
 _CSHARP_LINES = (
     r"Schlüssel für OpenCASCADE bestimmt\.",
     r"OpenCASCADE: (?:neu gebaut|aus dem Zwischenspeicher|Zwischenspeicher ohne bekannte "
