@@ -245,12 +245,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/solidon-occt
           key: ${{ steps.occt.outputs.key }}
-      - name: GEOS, HarfBuzz, Manifold, Qhull, V-HACD und wgpu
+      - name: GEOS, Manifold und wgpu
         if: ${{ !cancelled() }}
         id: rest
         shell: python
         env:
-          SOLIDON_STEP_NAME: "GEOS, HarfBuzz, Manifold, Qhull, V-HACD und wgpu"
+          SOLIDON_STEP_NAME: "GEOS, Manifold und wgpu"
         run: |
           import os
           import subprocess
