@@ -3146,7 +3146,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-26
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -3770,7 +3770,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-26
             runner_arch: ARM64
             machine_arch: arm64
     env:
@@ -3987,7 +3987,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: xcode-27
+          - os: macos-26
             runner_arch: ARM64
             machine_arch: arm64
     env:
