@@ -76,13 +76,11 @@ _PYTEST_TIME = r"(?: in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)"
 #: Die Zeilen des C#-Laufs (``csharp-plattformen.yml``, Schritte unter ``port/ci/``):
 #: nur Zahlen, Ausgänge und feste Wörter, keine Namen von Dateien, Tests oder Pfaden.
 #: Sollwertdateien stehen als Nummer, Testprojekte als Zahlenfolge.
-#: Die Bibliotheken, die ``natives.sh rest`` baut, stehen als feste Wörter.
-_NATIVE = r"(?:GEOS|HarfBuzz|Manifold|Qhull|V-HACD|wgpu)"
 _CSHARP_LINES = (
     r"Schlüssel für OpenCASCADE bestimmt\.",
     r"OpenCASCADE: (?:neu gebaut|aus dem Zwischenspeicher|Zwischenspeicher ohne bekannte "
     r"Prüfsumme verworfen, neu gebaut), nach \d+ s",
-    rf"Nativ: {_NATIVE}(?:, {_NATIVE})* und {_NATIVE} nach \d+ s",
+    r"Nativ: GEOS, Manifold und wgpu nach \d+ s",
     r"Nativ geprüft: \d+ Bibliotheken, unter Windows nur gezählt",
     r"Nativ geprüft: \d+ Bibliotheken, \d+ Suchpfade falsch, \d+ Abhängigkeiten fehlen, "
     r"\d+ Übersetzungen ohne Schalter, \d+ verschmolzene Befehle, wgpu \d+",
@@ -90,9 +88,7 @@ _CSHARP_LINES = (
     r"Stapel: (?:Anwendung|Kommandozeile) \d+ KiB, Bezug \d+ KiB",
     r"Stapel: Arbeitsfaden \d+ KiB bei \d+ Fäden, Bezug \d+ KiB",
     r"Bau: Exit -?\d+ nach \d+ s, \d+ Warnungen, \d+ Fehler",
-    r"Laufzeit (?:eingetragen: Exit -?\d+|nicht eingetragen: Ort oder Architektur unbekannt)",
     r"Testlauf: Exit -?\d+ nach \d+ s",
-    r"Abbilder: \d+, \d+ Programmdateien dazu",
     r"Tests: \d+ gesamt, \d+ grün, \d+ rot, \d+ übersprungen; "
     r"\d+ von \d+ Testprojekten berichtet",
     r"Testprojekte je gesamt/grün/rot/übersprungen:(?: \d+/\d+/\d+/\d+)*",
@@ -103,8 +99,6 @@ _CSHARP_LINES = (
     r"Kerne (?:geladen|fehlen)",
     r"Maschinencode Anwendung: Exit -?\d+ nach \d+ ms, \d+ KB, \d+ Warnungen, "
     r"Grafik (?:gefunden|keine|ohne Bibliothek)",
-    r"Kunden-MCP: Exit -?\d+, \d+ Werkzeuge, \d+ Bilder, gespeichert (?:ja|nein), "
-    r"Fehler bei (?:keinem|\[\d(?:, \d)*\])",
     r"Fenster: Messwerkzeug gebaut, Exit \d+ nach \d+ s",
     r"Fenster (?:X11|XWayland|macOS): \d+ von \d+ Proben bestanden, \d+ nicht prüfbar",
     r"Fenster (?:X11|XWayland|macOS): ohne Ergebnis, "
@@ -625,7 +619,7 @@ def _forward_signals(process: subprocess.Popen[bytes]) -> None:
 
 
 def run_step(number: str, shell: str, script: str, state: Path) -> int:
-    """Fährt ein Skript wie GitHub; Ausgabe, Ausgang und Schrittbericht gehen ins Protokoll."""
+    """Fährt ein Skript wie GitHub; Ausgabe und Schrittbericht gehen ins Protokoll."""
     protocol = state / "protocol"
     protocol.mkdir(parents=True, exist_ok=True)
     suffix = ".ps1" if shell == "pwsh" or (shell == "default" and os.name == "nt") else ".sh"
@@ -666,7 +660,6 @@ def run_step(number: str, shell: str, script: str, state: Path) -> int:
                 process.wait()
                 code = 124
                 output.write(b"\nAngehalten: Die Frist des Jobs ist erreicht.\n")
-    (protocol / f"{number}.exit").write_text(f"{code}\n", encoding="utf-8")
     seconds = round(time.monotonic() - started)
     safe = _safe_lines(log)
     lines = [*safe, f"Schritt {number}: Exit {code} nach {seconds} s"]
