@@ -76,13 +76,11 @@ _PYTEST_TIME = r"(?: in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)"
 #: Die Zeilen des C#-Laufs (``csharp-plattformen.yml``, Schritte unter ``port/ci/``):
 #: nur Zahlen, Ausgänge und feste Wörter, keine Namen von Dateien, Tests oder Pfaden.
 #: Sollwertdateien stehen als Nummer, Testprojekte als Zahlenfolge.
-#: Die Bibliotheken, die ``natives.sh rest`` baut, stehen als feste Wörter.
-_NATIVE = r"(?:GEOS|HarfBuzz|Manifold|Qhull|V-HACD|wgpu)"
 _CSHARP_LINES = (
     r"Schlüssel für OpenCASCADE bestimmt\.",
     r"OpenCASCADE: (?:neu gebaut|aus dem Zwischenspeicher|Zwischenspeicher ohne bekannte "
     r"Prüfsumme verworfen, neu gebaut), nach \d+ s",
-    rf"Nativ: {_NATIVE}(?:, {_NATIVE})* und {_NATIVE} nach \d+ s",
+    r"Nativ: GEOS, Manifold und wgpu nach \d+ s",
     r"Nativ geprüft: \d+ Bibliotheken, unter Windows nur gezählt",
     r"Nativ geprüft: \d+ Bibliotheken, \d+ Suchpfade falsch, \d+ Abhängigkeiten fehlen, "
     r"\d+ Übersetzungen ohne Schalter, \d+ verschmolzene Befehle, wgpu \d+",
