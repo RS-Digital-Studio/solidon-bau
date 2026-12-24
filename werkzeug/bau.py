@@ -87,6 +87,9 @@ _CSHARP_LINES = (
     r"Nativ geprüft: \d+ Bibliotheken, \d+ Suchpfade falsch, \d+ Abhängigkeiten fehlen, "
     r"\d+ Übersetzungen ohne Schalter, \d+ verschmolzene Befehle, wgpu \d+",
     r"Schalter von OpenCASCADE: aus dem (?:Bau|Stempel)",
+    r"Härtung: \d+ Dateien, \d+ ohne vollen Schutz",
+    r"Pakete: \d+ geprüft, \d+ mit Befund",
+    r"Meldungen: \d+ Teile gefragt, \d+ offen, \d+ angenommen",
     r"Stapel: (?:Anwendung|Kommandozeile) \d+ KiB, Bezug \d+ KiB",
     r"Stapel: Arbeitsfaden \d+ KiB bei \d+ Fäden, Bezug \d+ KiB",
     r"Bau: Exit -?\d+ nach \d+ s, \d+ Warnungen, \d+ Fehler",
