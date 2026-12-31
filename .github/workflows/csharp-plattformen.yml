@@ -87,7 +87,7 @@ jobs:
           retention-days: 1
 
   csharp:
-    name: C# (${{ matrix.os }})
+    name: C# (${{ matrix.os }}${{ matrix.part == 'second' && ', Teil 2' || '' }})
     needs: [quelle]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -97,7 +97,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025-vs2026, ubuntu-26.04, macos-26]
+        part: [first, second]
         exclude:
+          - os: windows-2025-vs2026
+            part: second
+          - os: ubuntu-26.04
+            part: second
           - os: ${{ !inputs.windows && 'windows-2025-vs2026' || 'keine' }}
           - os: ${{ !inputs.linux && 'ubuntu-26.04' || 'keine' }}
           - os: ${{ !inputs.macos && 'macos-26' || 'keine' }}
@@ -106,8 +111,9 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       AVALONIA_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      SOLIDON_PLATFORM: ${{ matrix.os == 'windows-2025-vs2026' && 'windows' || matrix.os == 'ubuntu-26.04' && 'linux' || matrix.os == 'macos-26' && 'macos' || '' }}
+      SOLIDON_PLATFORM: ${{ matrix.os == 'windows-2025-vs2026' && 'windows' || matrix.os == 'ubuntu-26.04' && 'linux' || matrix.os == 'macos-26' && matrix.part == 'second' && 'macos-2' || matrix.os == 'macos-26' && 'macos' || '' }}
       SOLIDON_RUNTIME: ${{ matrix.os == 'windows-2025-vs2026' && 'win-x64' || matrix.os == 'ubuntu-26.04' && 'linux-x64' || matrix.os == 'macos-26' && 'osx-arm64' || '' }}
+      SOLIDON_PART: ${{ matrix.os == 'macos-26' && matrix.part || 'whole' }}
     steps:
       - name: Bauwerkzeug holen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,7 +178,7 @@ jobs:
       - name: Bestellung
         shell: python
         env:
-          SOLIDON_ORDERED: "${{ inputs.windows && 'windows' || '' }} ${{ inputs.linux && 'linux linux-paket' || '' }} ${{ inputs.macos && 'macos' || '' }}"
+          SOLIDON_ORDERED: "${{ inputs.windows && 'windows' || '' }} ${{ inputs.linux && 'linux linux-paket' || '' }} ${{ inputs.macos && 'macos macos-2' || '' }}"
           SOLIDON_STEP_NAME: "Bestellung"
         run: |
           import os
@@ -201,11 +207,11 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '03', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Werkzeug des Läufers (macOS)
+      - name: Werkzeug des Läufers (macOS${{ matrix.part == 'second' && ', Teil 2' || '' }})
         if: runner.os == 'macOS'
         shell: python
         env:
-          SOLIDON_STEP_NAME: "Werkzeug des Läufers (macOS)"
+          SOLIDON_STEP_NAME: "Werkzeug des Läufers (macOS${{ matrix.part == 'second' && ', Teil 2' || '' }})"
         run: |
           import os
           import subprocess
@@ -233,6 +239,7 @@ jobs:
                      '--number', '05', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Schlüsselbund von 1.x
+        if: matrix.part != 'second'
         shell: python
         env:
           SOLIDON_STEP_NAME: "Schlüsselbund von 1.x"
@@ -308,7 +315,7 @@ jobs:
                      '--number', '09', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Natives prüfen
-        if: ${{ !cancelled() && steps.rest.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part != 'second' && steps.rest.outcome == 'success' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "Natives prüfen"
@@ -324,7 +331,7 @@ jobs:
                      '--number', '10', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Stapel der Arbeitsfäden
-        if: ${{ !cancelled() && steps.brep.outcome == 'success' && runner.os != 'Windows' }}
+        if: ${{ !cancelled() && matrix.part != 'second' && steps.brep.outcome == 'success' && runner.os != 'Windows' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "Stapel der Arbeitsfäden"
@@ -340,7 +347,7 @@ jobs:
                      '--number', '11', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Prüfungen unter port/ci
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'second' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "Prüfungen unter port/ci"
@@ -373,24 +380,8 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '13', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Tests"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          bash port/ci/keyring.sh session python port/ci/solution.py test "$SOLIDON_RUNTIME" --report tmp/ci-bericht
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '14', '--shell', 'bash']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: NativeAOT
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'first' && steps.build.outcome == 'success' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "NativeAOT"
@@ -403,26 +394,10 @@ jobs:
           python port/ci/aot.py "$SOLIDON_RUNTIME" --report tmp/ci-bericht
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '15', '--shell', 'bash']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Sicherheitsmeldungen
-        if: ${{ !cancelled() }}
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Sicherheitsmeldungen"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          python port/package/advisories.py
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '16', '--shell', 'bash']
+                     '--number', '14', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Ansicht mit Fenster
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os != 'Windows' }}
+        if: ${{ !cancelled() && matrix.part == 'first' && steps.build.outcome == 'success' && runner.os != 'Windows' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "Ansicht mit Fenster"
@@ -435,10 +410,10 @@ jobs:
           bash port/ci/window.sh "$SOLIDON_RUNTIME" tmp/ci-bericht
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '17', '--shell', 'bash']
+                     '--number', '15', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Schlüsselbund am Probeeintrag
-        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        if: ${{ !cancelled() && matrix.part == 'first' && runner.os != 'Windows' }}
         shell: python
         env:
           SOLIDON_STEP_NAME: "Schlüsselbund am Probeeintrag"
@@ -449,6 +424,38 @@ jobs:
 
           script = r'''
           bash port/ci/keyring.sh probe tmp/ci-bericht
+          '''
+          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
+                     '--number', '16', '--shell', 'bash']
+          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
+      - name: Sicherheitsmeldungen
+        if: ${{ !cancelled() && matrix.part == 'first' }}
+        shell: python
+        env:
+          SOLIDON_STEP_NAME: "Sicherheitsmeldungen"
+        run: |
+          import os
+          import subprocess
+          import sys
+
+          script = r'''
+          python port/package/advisories.py
+          '''
+          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
+                     '--number', '17', '--shell', 'bash']
+          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
+      - name: Tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: python
+        env:
+          SOLIDON_STEP_NAME: "Tests"
+        run: |
+          import os
+          import subprocess
+          import sys
+
+          script = r'''
+          bash port/ci/keyring.sh session python port/ci/solution.py test "$SOLIDON_RUNTIME" --report tmp/ci-bericht --part "$SOLIDON_PART"
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '18', '--shell', 'bash']
@@ -559,7 +566,7 @@ jobs:
       - name: Bestellung
         shell: python
         env:
-          SOLIDON_ORDERED: "${{ inputs.windows && 'windows' || '' }} ${{ inputs.linux && 'linux linux-paket' || '' }} ${{ inputs.macos && 'macos' || '' }}"
+          SOLIDON_ORDERED: "${{ inputs.windows && 'windows' || '' }} ${{ inputs.linux && 'linux linux-paket' || '' }} ${{ inputs.macos && 'macos macos-2' || '' }}"
           SOLIDON_STEP_NAME: "Bestellung"
         run: |
           import os
@@ -725,22 +732,6 @@ jobs:
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '10', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
-      - name: Tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: python
-        env:
-          SOLIDON_STEP_NAME: "Tests"
-        run: |
-          import os
-          import subprocess
-          import sys
-
-          script = r'''
-          bash port/ci/keyring.sh session python port/ci/solution.py test "$SOLIDON_RUNTIME" --report tmp/ci-bericht
-          '''
-          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '11', '--shell', 'bash']
-          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: NativeAOT
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: python
@@ -755,7 +746,7 @@ jobs:
           python port/ci/aot.py "$SOLIDON_RUNTIME" --report tmp/ci-bericht
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
-                     '--number', '12', '--shell', 'bash']
+                     '--number', '11', '--shell', 'bash']
           sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
       - name: Untergrenze des Linux-Pakets
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -769,6 +760,22 @@ jobs:
 
           script = r'''
           python tools/check_glibc_floor.py tmp/ci-aot
+          '''
+          command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
+                     '--number', '12', '--shell', 'bash']
+          sys.exit(subprocess.run(command, input=script[1:].encode('utf-8')).returncode)
+      - name: Tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: python
+        env:
+          SOLIDON_STEP_NAME: "Tests"
+        run: |
+          import os
+          import subprocess
+          import sys
+
+          script = r'''
+          bash port/ci/keyring.sh session python port/ci/solution.py test "$SOLIDON_RUNTIME" --report tmp/ci-bericht
           '''
           command = [os.environ['SOLIDON_PYTHON'], os.environ['SOLIDON_TOOL'], 'step',
                      '--number', '13', '--shell', 'bash']
